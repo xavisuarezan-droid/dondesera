@@ -1,6 +1,7 @@
 services:
   - type: web
-    name: homatch
+    name: dondesera
     env: python
-    buildCommand: "./build.sh"
-    startCommand: "gunicorn homatch.wsgi:application"
+    plan: free
+    buildCommand: ./build.sh
+    startCommand: gunicorn homatch.wsgi:application
