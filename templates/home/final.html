@@ -1,0 +1,430 @@
+{% extends "layout/base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="card final">
+  <div class="kicker">Final · Invitación desbloqueada</div>
+
+  <div class="final-hero">
+    <div class="final-spark" aria-hidden="true"></div>
+
+    <h1>Meri, ¿te vienes conmigo? 💌</h1>
+    <p class="big">
+      He reservado una casa para nosotros en Rosamar.
+      Una noche preciosa, sin prisa. Solo tú y yo.
+    </p>
+
+    <div class="invite-filters">
+      <div class="chip">📍 Rosamar, Catalunya</div>
+      <div class="chip">🌙 1 noche</div>
+      <div class="chip">🗓️ 21 febrero</div>
+      <div class="chip">🍷 Vinito + conversación infinita</div>
+    </div>
+  </div>
+
+  <div class="final-grid">
+    <div class="final-panel">
+      <div class="panel-title">Plan secreto</div>
+      <div class="panel-text">
+        Llegar, olvidar lo demás, poner música …
+        brindar con vinito, besos, y quedarnos hablando hasta tarde como siempre. 💘
+      </div>
+
+      <div class="panel-mini">
+        <div class="mini-row">
+          <div class="mini-dot"></div>
+          <div class="mini-txt">Sin horarios. Sin prisas.</div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-dot"></div>
+          <div class="mini-txt">Solo nosotros dos.</div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-dot"></div>
+          <div class="mini-txt">Y un “sí” tuyo para sellarlo.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="final-panel alt">
+      <div class="panel-title">La pregunta</div>
+      <div class="panel-text">
+        Vale… ya está. Último nivel:
+        <b>¿Aceptas la misión?</b>
+      </div>
+
+      <div class="final-choice">
+        <div class="final-choice-actions">
+          <button class="btn primary btn-lg" type="button" id="yesBtn">Sí, acepto 💖</button>
+          <button class="btn ghost btn-lg" type="button" id="maybeBtn">Dame una pista 😼</button>
+        </div>
+        <div class="final-response" id="responseBox" aria-live="polite"></div>
+      </div>
+
+      <div class="final-stamp" aria-hidden="true">
+        <div class="stamp-ring"></div>
+        <div class="stamp-core">💘</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions" style="margin-top:16px;">
+    <a class="btn ghost" href="{% url 'reset_game' %}">Volver a jugar</a>
+  </div>
+
+</section>
+
+<!-- ✅ Overlay final al aceptar -->
+<div class="accept-overlay" id="acceptOverlay" aria-hidden="true">
+  <div class="accept-card">
+    <div class="accept-badge">✅ Misión aceptada</div>
+    <div class="accept-title">Nos vamos a Rosamar 💘</div>
+    <div class="accept-text">
+      21 febrero · 1 noche · vinito · tú y yo.
+    </div>
+    <div class="accept-ava">
+      <img src="{% static avatar.img %}" alt="{{ avatar.name }}">
+    </div>
+    <div class="accept-actions">
+      <button class="btn primary btn-lg" type="button" id="closeOverlay">¡Que ganas! 🥹</button>
+    </div>
+    <div class="accept-confetti" aria-hidden="true">
+      <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+      <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const yes = document.getElementById("yesBtn");
+  const maybe = document.getElementById("maybeBtn");
+  const box = document.getElementById("responseBox");
+
+  const overlay = document.getElementById("acceptOverlay");
+  const closeOverlay = document.getElementById("closeOverlay");
+
+  if(!yes || !maybe || !box || !overlay || !closeOverlay) return;
+
+  const hints = [
+    "Pista: trae algo cómodo… y algo guapo 😏",
+    "Pista: te debo un brindis y un beso largo 🍷",
+    "Pista final: en Rosamar no se discute, se enamora."
+  ];
+  let i = 0;
+
+  yes.addEventListener("click", ()=>{
+    box.classList.remove("is-hint");
+    box.classList.add("is-yes");
+    box.innerHTML = "✅ Misión aceptada. <b>Nos vamos a Rosamar</b> 💘";
+    showOverlay();
+  });
+
+  maybe.addEventListener("click", ()=>{
+    box.classList.remove("is-yes");
+    box.classList.add("is-hint");
+    box.textContent = hints[Math.min(i, hints.length - 1)];
+    i++;
+  });
+
+  function showOverlay(){
+    overlay.classList.add("is-show");
+    overlay.setAttribute("aria-hidden","false");
+
+    // mini-confetti simple
+    const spans = overlay.querySelectorAll(".accept-confetti span");
+    spans.forEach((s, idx)=>{
+      s.style.left = (8 + (idx * 9)) + "%";
+      s.style.animationDelay = (Math.random()*0.6) + "s";
+    });
+  }
+
+  closeOverlay.addEventListener("click", ()=>{
+    overlay.classList.remove("is-show");
+    overlay.setAttribute("aria-hidden","true");
+  });
+
+  overlay.addEventListener("click", (e)=>{
+    if(e.target === overlay){
+      overlay.classList.remove("is-show");
+      overlay.setAttribute("aria-hidden","true");
+    }
+  });
+})();
+</script>
+
+<style>
+/* ========= FINAL: look & feel ========= */
+.final .final-hero{
+  position:relative;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(0,0,0,.12);
+  border-radius: 26px;
+  padding: 16px 16px 14px;
+  overflow:hidden;
+}
+.final .final-spark{
+  position:absolute; inset:-2px;
+  background:
+    radial-gradient(520px 220px at 18% 20%, rgba(255,60,172,.22), transparent 60%),
+    radial-gradient(520px 220px at 85% 30%, rgba(43,134,197,.18), transparent 60%),
+    radial-gradient(520px 260px at 50% 110%, rgba(255,255,255,.08), transparent 60%);
+  pointer-events:none;
+  opacity:.95;
+}
+.final h1{ margin-top: 4px; }
+
+.invite-filters{
+  margin-top: 12px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.chip{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.06);
+  color: rgba(255,255,255,.88);
+  font-weight: 850;
+  font-size: 13px;
+  letter-spacing: .01em;
+  box-shadow: 0 14px 40px rgba(0,0,0,.18);
+}
+
+/* grid */
+.final-grid{
+  margin-top: 14px;
+  display:grid;
+  grid-template-columns: 1.15fr .85fr;
+  gap:14px;
+}
+@media (max-width: 860px){
+  .final-grid{ grid-template-columns: 1fr; }
+}
+
+/* panels */
+.final-panel{
+  position:relative;
+  border: 1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.14);
+  border-radius: 26px;
+  padding: 16px 16px 14px;
+  overflow:hidden;
+}
+.final-panel:before{
+  content:"";
+  position:absolute; inset:-2px;
+  background: radial-gradient(480px 220px at 25% 15%, rgba(255,60,172,.10), transparent 60%);
+  opacity:.8;
+  pointer-events:none;
+}
+.final-panel.alt:before{
+  background: radial-gradient(480px 240px at 75% 15%, rgba(43,134,197,.10), transparent 60%);
+}
+.panel-title{
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.72);
+}
+.panel-text{
+  margin-top: 10px;
+  font-size: 17px;
+  color: rgba(255,255,255,.84);
+  line-height: 1.55;
+}
+
+/* bullet mini */
+.panel-mini{
+  margin-top: 12px;
+  border-top: 1px solid rgba(255,255,255,.10);
+  padding-top: 12px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.mini-row{ display:flex; align-items:center; gap:10px; }
+.mini-dot{
+  width: 9px; height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255,60,172,.85), rgba(43,134,197,.75));
+  box-shadow: 0 0 18px rgba(255,60,172,.22);
+}
+.mini-txt{ color: rgba(255,255,255,.78); font-weight: 750; }
+
+/* choice */
+.final-choice{ margin-top: 12px; }
+.final-choice-actions{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.btn-lg{ padding: 14px 18px; border-radius: 16px; font-size: 15px; }
+
+.final-response{
+  margin-top: 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.06);
+  padding: 12px 14px;
+  color: rgba(255,255,255,.86);
+  min-height: 46px;
+  display:flex;
+  align-items:center;
+}
+.final-response.is-yes{
+  border-color: rgba(255,255,255,.22);
+  background: linear-gradient(135deg, rgba(255,60,172,.16), rgba(43,134,197,.12));
+  box-shadow: 0 18px 60px rgba(255,60,172,.10);
+}
+.final-response.is-hint{
+  border-color: rgba(255,255,255,.18);
+  background: rgba(0,0,0,.18);
+}
+
+/* stamp */
+.final-stamp{
+  position:absolute;
+  right: 16px;
+  bottom: 14px;
+  width: 78px;
+  height: 78px;
+  opacity: .20;
+  pointer-events:none;
+  filter: blur(.0px);
+}
+.stamp-ring{
+  position:absolute; inset:0;
+  border-radius: 999px;
+  border: 2px dashed rgba(255,255,255,.35);
+}
+.stamp-core{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size: 26px;
+}
+
+/* ========= Overlay accept ========= */
+.accept-overlay{
+  position: fixed;
+  inset: 0;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding: 18px;
+  background: radial-gradient(700px 340px at 50% 30%, rgba(0,0,0,.18), rgba(0,0,0,.65));
+  backdrop-filter: blur(12px);
+  z-index: 9999;
+}
+.accept-overlay.is-show{ display:flex; }
+
+.accept-card{
+  width: min(560px, 94vw);
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(0,0,0,.18);
+  border-radius: 26px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 28px 120px rgba(0,0,0,.62);
+  text-align:center;
+  position: relative;
+  overflow:hidden;
+}
+.accept-card:before{
+  content:"";
+  position:absolute; inset:-2px;
+  background:
+    radial-gradient(540px 240px at 20% 20%, rgba(255,60,172,.18), transparent 60%),
+    radial-gradient(540px 240px at 85% 30%, rgba(43,134,197,.14), transparent 60%);
+  opacity:.95;
+  pointer-events:none;
+}
+
+.accept-badge{
+  display:inline-flex;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border:1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.06);
+  font-size:12px;
+  letter-spacing:.14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.80);
+}
+.accept-title{
+  margin-top: 12px;
+  font-size: 32px;
+  font-weight: 980;
+}
+.accept-text{
+  margin-top: 8px;
+  color: rgba(255,255,255,.80);
+  line-height: 1.5;
+}
+.accept-ava{
+  margin: 14px auto 10px;
+  width: 120px;
+  height: 120px;
+  border-radius: 26px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.20);
+  background: rgba(0,0,0,.18);
+  box-shadow: 0 22px 70px rgba(0,0,0,.45);
+}
+.accept-ava img{ width:100%; height:100%; object-fit: cover; }
+.accept-actions{ margin-top: 10px; }
+
+/* confetti */
+.accept-confetti span{
+  position:absolute;
+  top: -10%;
+  opacity: .22;
+  font-size: 20px;
+  animation: acceptFall 2.8s linear infinite;
+}
+@keyframes acceptFall{
+  from{ transform: translateY(0) rotate(0deg); }
+  to{ transform: translateY(140vh) rotate(360deg); }
+}
+/* FIX: avatar overlay sin recortes (PNG transparente) */
+.accept-ava{
+  margin: 14px auto 10px;
+  width: 150px;
+  height: 190px;                 /* más alto para cuerpo entero */
+  border-radius: 28px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.20);
+  background:
+    radial-gradient(240px 160px at 50% 35%, rgba(255,60,172,.16), transparent 60%),
+    radial-gradient(240px 160px at 55% 45%, rgba(43,134,197,.12), transparent 60%),
+    rgba(0,0,0,.18);
+  box-shadow: 0 22px 70px rgba(0,0,0,.45);
+  position: relative;
+}
+
+.accept-ava:after{
+  content:"";
+  position:absolute;
+  left: 16px; right: 16px;
+  bottom: 10px;
+  height: 18px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(0,0,0,.35), transparent 70%);
+  opacity: .75;
+  pointer-events:none;
+}
+
+.accept-ava img{
+  width:100%;
+  height:100%;
+  object-fit: contain;            /* ✅ no recorta */
+  object-position: center bottom; /* ✅ “apoya” en el suelo */
+  transform: translateY(2px) scale(1.03);
+  filter: drop-shadow(0 20px 40px rgba(0,0,0,.35));
+}
+
+</style>
+{% endblock %}

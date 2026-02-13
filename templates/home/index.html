@@ -1,0 +1,14 @@
+{% extends "layout/base.html" %}
+{% block content %}
+<section class="card hero">
+  <div class="kicker">Modo juego · 1 minuto</div>
+  <h1>Hola {{ player }} 💘</h1>
+  <p>He preparado una misión secreta para ti. 3 niveles. Final garantizado.</p>
+
+  <div class="actions">
+    <a class="btn primary" href="{% url 'avatar' %}">Empezar</a>
+  </div>
+
+  <div class="hint">Elige tu avatar. Te hablará durante la misión.</div>
+</section>
+{% endblock %}

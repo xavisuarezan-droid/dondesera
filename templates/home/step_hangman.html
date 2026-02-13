@@ -1,0 +1,242 @@
+{% extends "layout/base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="card step-card">
+  <div class="kicker">{{ title }}</div>
+
+  <div class="scene">
+    <div class="portrait">
+      <div class="portrait-stage">
+        <img src="{% static avatar.img %}" alt="{{ avatar.name }}">
+      </div>
+      <div class="portrait-name">{{ avatar.name }}</div>
+    </div>
+
+    <div class="dialog">
+      <div class="bubble">
+        <div class="bubble-title">{{ player }}</div>
+        <div class="bubble-text">{{ speech }}</div>
+      </div>
+
+      <div class="riddle hangman" id="hangmanRoot">
+        <div class="riddle-title">Prueba · Colgado</div>
+        <div class="riddle-text">{{ question }}</div>
+
+        <!-- ✅ answer_js viene del view (solo para JS, sin recargas) -->
+        <div
+          class="hm-word"
+          id="hmWord"
+          data-answer="{{ answer_js }}"
+          data-hints="{{ hints_js }}"
+        >{{ masked }}</div>
+
+        <div class="hm-status">
+          <div class="hm-lives">
+            Intentos: <b id="hmWrong">{{ wrong }}</b> / <span id="hmMax">{{ max_wrong }}</span>
+          </div>
+          <div class="hm-lose" id="hmLose" {% if not lose %}style="display:none"{% endif %}>
+            Has agotado los intentos 😿 (pero puedes seguir probando)
+          </div>
+        </div>
+
+        <!-- ✅ HINT (sin POST) + GUESS WORD (con POST) -->
+        <div class="hm-actions">
+          <button class="btn ghost" type="button" id="hintBtn">💡 Pista</button>
+
+          <form method="post" class="hm-guess">
+            {% csrf_token %}
+            <input class="answer" name="word" placeholder="¿Lo sabes? Escribe la palabra..." autocomplete="off">
+            <button class="btn primary" name="action" value="guess_word" type="submit">Probar</button>
+          </form>
+        </div>
+
+        <!-- ✅ contenedor de pistas (JS) -->
+        <div class="hm-hints" id="hmHints" style="display:none;"></div>
+
+        {% if error %}
+          <div class="error">{{ error }}</div>
+        {% endif %}
+
+        <!-- ✅ LETRAS: botones sin form (sin recarga) -->
+        <div class="hm-letters" id="hmLetters">
+          {% for L in letters %}
+            <button
+              type="button"
+              class="hm-btn {% if L in guessed %}is-used{% endif %}"
+              data-letter="{{ L }}"
+              {% if L in guessed %}disabled{% endif %}
+            >{{ L }}</button>
+          {% endfor %}
+        </div>
+
+        <form method="post" class="answer-row" style="margin-top:14px;">
+          {% csrf_token %}
+          <button class="btn ghost" name="action" value="back" type="submit">← Atrás</button>
+        </form>
+
+        <!-- WIN overlay server-side (si venía de guess_word) -->
+        {% if won %}
+          <div class="win-overlay" id="winOverlay">
+            <div class="win-card">
+              <div class="win-badge">✅ Correcto</div>
+              <div class="win-title">Perfecto 😼</div>
+              <div class="win-text">Vale… sí. Esa era.</div>
+              <form method="post" class="win-actions">
+                {% csrf_token %}
+                <button class="btn primary btn-lg" name="action" value="continue" type="submit">Continuar →</button>
+              </form>
+              <div class="confetti" aria-hidden="true">
+                <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+                <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="small muted">Nivel 1 de {{ total }}</div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  const root = document.getElementById("hangmanRoot");
+  const wordEl = document.getElementById("hmWord");
+  const wrongEl = document.getElementById("hmWrong");
+  const maxEl = document.getElementById("hmMax");
+  const loseEl = document.getElementById("hmLose");
+  const lettersWrap = document.getElementById("hmLetters");
+  const hintBtn = document.getElementById("hintBtn");
+  const hintsBox = document.getElementById("hmHints");
+
+  if(!root || !wordEl || !wrongEl || !maxEl || !lettersWrap) return;
+
+  const answer = (wordEl.getAttribute("data-answer") || "").toUpperCase();
+  if(!answer) return;
+
+  // hints llegan como "h1||h2||h3"
+  const hintsRaw = (wordEl.getAttribute("data-hints") || "").trim();
+  const hintsAll = hintsRaw ? hintsRaw.split("||").map(s => s.trim()).filter(Boolean) : [];
+
+  let hintShown = 0;
+
+  let masked = wordEl.textContent.replace(/\s+/g, " ").trim();
+  let wrong = parseInt(wrongEl.textContent || "0", 10);
+  const maxWrong = parseInt(maxEl.textContent || "6", 10);
+
+  function setMasked(m){
+    masked = m.replace(/\s+/g, " ").trim();
+    wordEl.textContent = masked;
+  }
+
+  function flash(cls){
+    wordEl.classList.add(cls);
+    setTimeout(()=>wordEl.classList.remove(cls), 160);
+  }
+
+  function isWin(){
+    return !masked.includes("_");
+  }
+
+  function revealLetter(letter){
+    const parts = masked.split(" ");
+    for(let i=0;i<answer.length;i++){
+      if(answer[i] === letter) parts[i] = letter;
+    }
+    setMasked(parts.join(" "));
+  }
+
+  function showLose(){
+    if(loseEl) loseEl.style.display = "";
+  }
+
+  const csrfInput = document.querySelector('form.hm-guess input[name="csrfmiddlewaretoken"]');
+
+  function showWinOverlay(){
+    if(document.getElementById("winOverlay")) return;
+
+    const overlay = document.createElement("div");
+    overlay.className = "win-overlay";
+    overlay.id = "winOverlay";
+    overlay.innerHTML = `
+      <div class="win-card">
+        <div class="win-badge">✅ Correcto</div>
+        <div class="win-title">Perfecto 😼</div>
+        <div class="win-text">Vale… sí. Esa era.</div>
+        <form method="post" class="win-actions">
+          ${csrfInput ? csrfInput.outerHTML : ""}
+          <button class="btn primary btn-lg" name="action" value="continue" type="submit">Continuar →</button>
+        </form>
+        <div class="confetti" aria-hidden="true">
+          <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+          <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+        </div>
+      </div>
+    `;
+    root.appendChild(overlay);
+
+    lettersWrap.style.opacity = "0.25";
+    lettersWrap.style.pointerEvents = "none";
+    if(hintBtn) hintBtn.disabled = true;
+  }
+
+  // ✅ PISTAS SIN RECARGA
+  if(hintBtn && hintsBox){
+    hintBtn.addEventListener("click", ()=>{
+      if(!hintsAll.length) return;
+      if(hintShown >= hintsAll.length) return;
+
+      hintShown += 1;
+      hintsBox.style.display = "";
+      hintsBox.innerHTML = "";
+      for(let i=0;i<hintShown;i++){
+        const d = document.createElement("div");
+        d.className = "hm-hint";
+        d.textContent = hintsAll[i];
+        hintsBox.appendChild(d);
+      }
+
+      // pequeño feedback visual
+      hintsBox.classList.add("hm-hints-pop");
+      setTimeout(()=>hintsBox.classList.remove("hm-hints-pop"), 180);
+
+      if(hintShown >= hintsAll.length){
+        hintBtn.disabled = true;
+      }
+    });
+  }
+
+  // ✅ LETRAS SIN POST
+  lettersWrap.addEventListener("click", (e)=>{
+    const btn = e.target.closest("button[data-letter]");
+    if(!btn || btn.disabled) return;
+
+    const L = (btn.dataset.letter || "").toUpperCase();
+    btn.disabled = true;
+    btn.classList.add("is-used");
+
+    if(answer.includes(L)){
+      revealLetter(L);
+      flash("hm-good");
+    } else {
+      wrong += 1;
+      wrongEl.textContent = String(wrong);
+      flash("hm-bad");
+      if(wrong >= maxWrong) showLose();
+    }
+
+    if(isWin()){
+      showWinOverlay();
+    }
+  });
+})();
+</script>
+
+<style>
+.hm-word.hm-good{ box-shadow: 0 0 0 6px rgba(80,255,170,.10) inset; }
+.hm-word.hm-bad{ box-shadow: 0 0 0 6px rgba(255,120,120,.10) inset; }
+.hm-hints-pop{ box-shadow: 0 0 0 6px rgba(255,255,255,.06) inset; }
+</style>
+{% endblock %}

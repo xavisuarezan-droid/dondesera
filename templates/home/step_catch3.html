@@ -1,0 +1,729 @@
+{% extends "layout/base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="card step-card">
+  <div class="kicker">{{ title }}</div>
+
+  <div class="scene">
+    <div class="portrait">
+      <div class="portrait-stage">
+        <img src="{% static avatar.img %}" alt="{{ avatar.name }}">
+      </div>
+      <div class="portrait-name">{{ avatar.name }}</div>
+    </div>
+
+    <div class="dialog">
+      <div class="bubble">
+        <div class="bubble-title">{{ player }}</div>
+        <div class="bubble-text">{{ speech }}</div>
+      </div>
+
+      <div class="riddle catch3">
+        <div class="riddle-title">Prueba · Caza-palabras</div>
+        <div class="riddle-text">{{ prompt }}</div>
+
+        <div class="catch-ui">
+          <div class="catch-stats">
+            <div class="stat"><span>Buenas</span><b id="goodCount">0</b></div>
+            <div class="stat danger"><span>Raras</span><b id="badCount">0</b>/{{ max_bad }}</div>
+          </div>
+
+          <div class="catch-arena is-paused" id="arena">
+            <div class="arena-frame"></div>
+            <div class="arena-stars"></div>
+            <div class="catch-glow"></div>
+
+            <!-- START overlay (NO bloquea drag) -->
+            <div class="catch-start" id="startOverlay" aria-hidden="false">
+              <div class="start-card">
+                <div class="start-badge">💘 Modo Misión</div>
+                <div class="start-title">Lista, María?</div>
+                <div class="start-text">
+                  Atrapa todas las palabras <b>nuestras</b>. No se repite ninguna 😼
+                </div>
+                <button class="btn primary btn-lg" type="button" id="startBtn">Empezar</button>
+                <div class="small muted" style="margin-top:10px;">
+                  Tip: puedes tocar la arena para mover la cesta.
+                </div>
+              </div>
+            </div>
+
+            <!-- LOSE overlay -->
+            <div class="catch-lose" id="loseOverlay" aria-hidden="true">
+              <div class="lose-card">
+                <div class="lose-badge">😼 Ups…</div>
+                <div class="lose-title" id="loseTitle">Vuelve a intentarlo</div>
+                <div class="lose-text" id="loseText">
+                  Esta vez… SOLO las nuestras 💘
+                </div>
+                <button class="btn primary btn-lg" type="button" id="retryBtn">Volver a intentar</button>
+              </div>
+            </div>
+
+            <!-- WIN overlay (CTA a invitación -> loading -> final) -->
+            <div class="catch-win" id="winOverlay" aria-hidden="true">
+              <div class="win-card">
+                <div class="win-badge">✅ Correcto</div>
+                <div class="win-title">Madre mía… sí 💘</div>
+                <div class="win-text">Eran esas. Solo nuestras.</div>
+
+                <!-- ⛔️ ya NO submit directo -->
+                <button class="btn primary btn-lg" type="button" id="toInviteBtn">
+                  Ver invitación →
+                </button>
+
+                <div class="confetti" aria-hidden="true">
+                  <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+                  <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- LOADING overlay (6s) -->
+            <div class="catch-loading" id="loadingOverlay" aria-hidden="true">
+              <div class="loading-card">
+                <div class="loading-badge">🔒 Activando invitación</div>
+
+                <div class="loading-title">Un segundo… 💘</div>
+                <div class="loading-sub">
+                  Preparando invitación <span class="dots"><i></i><i></i><i></i></span>
+                </div>
+
+                <div class="loading-bar">
+                  <div class="loading-bar-fill" id="loadingFill"></div>
+                </div>
+
+                <div class="loading-orbit" aria-hidden="true">
+                  <span class="orb o1">💖</span>
+                  <span class="orb o2">✨</span>
+                  <span class="orb o3">💘</span>
+                  <span class="orb o4">🍷</span>
+                </div>
+
+                <div class="loading-foot small muted">Rosamar, allá vamos…</div>
+              </div>
+            </div>
+
+            <div class="basket" id="basket" aria-label="Cesta (arrastra)">
+              <div class="basket-handle"></div>
+              <div class="basket-body">
+                <div class="basket-weave"></div>
+                <div class="basket-sheen"></div>
+                <div class="basket-heart">💖</div>
+              </div>
+              <div class="basket-shadow"></div>
+            </div>
+          </div>
+
+          {% if error %}
+            <div class="error">{{ error }}</div>
+          {% endif %}
+
+          <form method="post" class="answer-row" style="margin-top:14px;">
+            {% csrf_token %}
+            <button class="btn ghost" name="action" value="back" type="submit">← Atrás</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="small muted">Nivel 3 de {{ total }}</div>
+    </div>
+  </div>
+</section>
+
+<script id="ours-data" type="text/plain">{{ ours|safe }}</script>
+<script id="decoys-data" type="text/plain">{{ decoys|safe }}</script>
+<script id="cfg-data" type="application/json">
+{"max_bad": {{ max_bad }}}
+</script>
+
+<script>
+(function(){
+  const arena = document.getElementById("arena");
+  const basket = document.getElementById("basket");
+
+  const startBtn = document.getElementById("startBtn");
+  const startOverlay = document.getElementById("startOverlay");
+
+  const loseOverlay = document.getElementById("loseOverlay");
+  const retryBtn = document.getElementById("retryBtn");
+  const loseTitle = document.getElementById("loseTitle");
+  const loseText = document.getElementById("loseText");
+
+  const winOverlay = document.getElementById("winOverlay");
+  const toInviteBtn = document.getElementById("toInviteBtn");
+
+  const loadingOverlay = document.getElementById("loadingOverlay");
+  const loadingFill = document.getElementById("loadingFill");
+
+  const goodEl = document.getElementById("goodCount");
+  const badEl = document.getElementById("badCount");
+
+  if(!arena || !basket) return;
+
+  function parseList(raw){
+    const s = (raw || "").trim();
+    if(!s) return [];
+    try { return JSON.parse(s); } catch(e) {}
+    try { return Function('"use strict"; return (' + s + ')')(); } catch(e) { return []; }
+  }
+
+  const OURS_ORIG = parseList(document.getElementById("ours-data")?.textContent);
+  const DECOYS_ORIG = parseList(document.getElementById("decoys-data")?.textContent);
+
+  let CFG = {max_bad: 2};
+  try { CFG = JSON.parse(document.getElementById("cfg-data")?.textContent || "{}"); } catch(e) {}
+  const MAX_BAD = Number(CFG.max_bad ?? 2);
+
+  // ===== no repeat pools =====
+  function shuffle(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  let oursPool = [];
+  let decoysPool = [];
+
+  function resetPools(){
+    const oursUnique = Array.from(new Set(OURS_ORIG));
+    const decoysUnique = Array.from(new Set(DECOYS_ORIG.filter(x => !oursUnique.includes(x))));
+    oursPool = shuffle(oursUnique);
+    decoysPool = shuffle(decoysUnique);
+  }
+
+  // ===== state =====
+  let started = false;
+  let running = true;
+  let won = false;
+
+  const caughtOurs = new Set();
+  let bad = 0;
+
+  // ✅ rápido
+  const SPAWN_GAP = 0.45;
+  const SPEED_MIN = 155;
+  const SPEED_MAX = 220;
+
+  let activeWord = null;
+  let spawnCooldown = 0;
+
+  // ===== drag basket =====
+  let dragging = false;
+  let offsetX = 0;
+
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+  function setBasketX(clientX){
+    const rect = arena.getBoundingClientRect();
+    const bRect = basket.getBoundingClientRect();
+    const x = clientX - rect.left - offsetX;
+    basket.style.left = clamp(x, 12, rect.width - bRect.width - 12) + "px";
+  }
+
+  basket.style.touchAction = "none";
+
+  basket.addEventListener("pointerdown", (e)=>{
+    if(!running) return;
+    dragging = true;
+    basket.setPointerCapture(e.pointerId);
+    const bRect = basket.getBoundingClientRect();
+    offsetX = e.clientX - bRect.left;
+  });
+
+  basket.addEventListener("pointermove", (e)=>{
+    if(!dragging || !running) return;
+    setBasketX(e.clientX);
+  });
+
+  basket.addEventListener("pointerup", ()=> dragging = false);
+
+  arena.addEventListener("pointerdown", (e)=>{
+    if(!running) return;
+    if(e.target.closest("#startBtn") || e.target.closest("#retryBtn") || e.target.closest("#toInviteBtn")) return;
+    if(e.target.closest(".basket")) return;
+    const bRect = basket.getBoundingClientRect();
+    offsetX = bRect.width / 2;
+    setBasketX(e.clientX);
+  });
+
+  function pullNextWord(){
+    if(oursPool.length === 0 && decoysPool.length === 0) return null;
+
+    const wantOurs = Math.random() < 0.30; // más raras
+    let pickOurs = wantOurs;
+
+    if(pickOurs && oursPool.length === 0) pickOurs = false;
+    if(!pickOurs && decoysPool.length === 0) pickOurs = true;
+
+    if(pickOurs){
+      return { text: oursPool.shift(), isOurs: true };
+    }
+    return { text: decoysPool.shift(), isOurs: false };
+  }
+
+  function makeWord(){
+    const next = pullNextWord();
+    if(!next || !next.text) return;
+
+    const el = document.createElement("div");
+    el.className = "fallword";
+    el.dataset.word = next.text;
+    el.dataset.isOurs = next.isOurs ? "1" : "0";
+    el.textContent = next.text;
+
+    const rect = arena.getBoundingClientRect();
+    const maxLeft = Math.max(20, rect.width - 260);
+    el.style.left = (Math.random() * maxLeft + 12) + "px";
+    el.style.top = "-56px";
+
+    const speed = SPEED_MIN + Math.random()*(SPEED_MAX - SPEED_MIN);
+    el.dataset.speed = String(speed);
+
+    el.classList.add(next.isOurs ? "is-soft" : "is-spiky");
+
+    arena.appendChild(el);
+    activeWord = el;
+  }
+
+  function collide(a, b){
+    const ar = a.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    return !(ar.right < br.left || ar.left > br.right || ar.bottom < br.top || ar.top > br.bottom);
+  }
+
+  function updateUI(){
+    goodEl.textContent = String(caughtOurs.size);
+    badEl.textContent = String(bad);
+  }
+
+  function clearWords(){
+    arena.querySelectorAll(".fallword").forEach(n => n.remove());
+    activeWord = null;
+  }
+
+  function showLose(title, text){
+    running = false;
+    arena.classList.add("is-ended");
+    clearWords();
+
+    loseTitle.textContent = title || "Vuelve a intentarlo";
+    loseText.textContent = text || "Tranquila. Otra vez 😼";
+
+    loseOverlay.classList.add("is-show");
+    loseOverlay.setAttribute("aria-hidden","false");
+  }
+
+  function showWin(){
+    won = true;
+    running = false;
+    arena.classList.add("is-ended");
+    clearWords();
+
+    winOverlay.classList.add("is-show");
+    winOverlay.setAttribute("aria-hidden","false");
+
+    arena.classList.add("flash-win");
+    setTimeout(()=>arena.classList.remove("flash-win"), 260);
+  }
+
+  function startGame(){
+    if(started) return;
+    started = true;
+    running = true;
+    won = false;
+
+    caughtOurs.clear();
+    bad = 0;
+    updateUI();
+
+    resetPools();
+    clearWords();
+
+    arena.classList.remove("is-ended");
+    arena.classList.remove("is-paused");
+
+    startOverlay.classList.add("is-hidden");
+    loseOverlay.classList.remove("is-show");
+    loseOverlay.setAttribute("aria-hidden","true");
+
+    winOverlay.classList.remove("is-show");
+    winOverlay.setAttribute("aria-hidden","true");
+
+    // loading hidden
+    loadingOverlay?.classList.remove("is-show");
+    loadingOverlay?.setAttribute("aria-hidden","true");
+    if(loadingFill) loadingFill.style.width = "0%";
+
+    spawnCooldown = 0.10;
+  }
+
+  function retryGame(){
+    running = true;
+    won = false;
+
+    caughtOurs.clear();
+    bad = 0;
+    updateUI();
+
+    resetPools();
+    clearWords();
+
+    arena.classList.remove("is-ended");
+    arena.classList.remove("is-paused");
+
+    loseOverlay.classList.remove("is-show");
+    loseOverlay.setAttribute("aria-hidden","true");
+
+    winOverlay.classList.remove("is-show");
+    winOverlay.setAttribute("aria-hidden","true");
+
+    // loading hidden
+    loadingOverlay?.classList.remove("is-show");
+    loadingOverlay?.setAttribute("aria-hidden","true");
+    if(loadingFill) loadingFill.style.width = "0%";
+
+    spawnCooldown = 0.10;
+
+    arena.classList.add("flash-retry");
+    setTimeout(()=>arena.classList.remove("flash-retry"), 220);
+  }
+
+  startBtn?.addEventListener("click", startGame);
+  retryBtn?.addEventListener("click", retryGame);
+
+  // loop
+  let last = performance.now();
+  function loop(now){
+    const dt = (now - last) / 1000;
+    last = now;
+
+    if(running && started && !won){
+      spawnCooldown -= dt;
+      if(!activeWord && spawnCooldown <= 0){
+        makeWord();
+        spawnCooldown = SPAWN_GAP;
+      }
+
+      if(activeWord){
+        const w = activeWord;
+        const speed = parseFloat(w.dataset.speed || "190");
+        const top = parseFloat(w.style.top || "0") + speed * dt;
+        w.style.top = top + "px";
+
+        if(collide(w, basket)){
+          const isOurs = w.dataset.isOurs === "1";
+          const text = w.dataset.word;
+
+          if(isOurs){
+            caughtOurs.add(text);
+            arena.classList.add("flash-good");
+            setTimeout(()=>arena.classList.remove("flash-good"), 140);
+          }else{
+            bad += 1;
+            arena.classList.add("shake");
+            setTimeout(()=>arena.classList.remove("shake"), 170);
+          }
+
+          w.remove();
+          activeWord = null;
+          updateUI();
+
+          if(bad > MAX_BAD){
+            showLose("Te has pasado con las raras 😼", "Vuelve a intentarlo: SOLO las nuestras 💘");
+          }
+
+          if(caughtOurs.size === OURS_ORIG.length){
+            showWin();
+          }
+        } else {
+          const rect = arena.getBoundingClientRect();
+          if(top > rect.height + 110){
+            const escapedIsOurs = w.dataset.isOurs === "1";
+            w.remove();
+            activeWord = null;
+
+            if(escapedIsOurs){
+              showLose("Se te escapó una nuestra 💔", "No se repiten. Vuelve a intentarlo 😼");
+            }
+          }
+        }
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // ===== Loading (6s) -> final =====
+  let loadingLocked = false;
+  function startLoadingToFinal(){
+    if(loadingLocked) return;
+    loadingLocked = true;
+
+    winOverlay.classList.remove("is-show");
+    winOverlay.setAttribute("aria-hidden","true");
+
+    loadingOverlay.classList.add("is-show");
+    loadingOverlay.setAttribute("aria-hidden","false");
+
+    arena.classList.add("is-loading");
+    if(loadingFill) loadingFill.style.width = "0%";
+
+    const D = 6000; // ✅ 6 segundos
+    const start = performance.now();
+
+    function tick(now){
+      const t = Math.min(1, (now - start) / D);
+      const eased = 1 - Math.pow(1 - t, 3);
+
+      if(loadingFill) loadingFill.style.width = (eased * 100).toFixed(1) + "%";
+
+      if(t < 1){
+        requestAnimationFrame(tick);
+      } else {
+        window.location.href = "{% url 'final' %}";
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  toInviteBtn?.addEventListener("click", startLoadingToFinal);
+
+  // init
+  basket.style.left = "42%";
+  updateUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+
+<style>
+/* start overlay */
+.catch3 .catch-start{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  padding: 18px;
+  background: radial-gradient(520px 260px at 50% 35%, rgba(0,0,0,.18), rgba(0,0,0,.42));
+  backdrop-filter: blur(10px);
+  z-index: 4;
+  pointer-events:none;
+}
+.catch3 .start-card{ pointer-events:auto; }
+.catch3 .catch-start.is-hidden{ display:none; }
+
+/* lose overlay */
+.catch3 .catch-lose{
+  position:absolute; inset:0;
+  display:none;
+  align-items:center; justify-content:center;
+  padding: 18px;
+  background: radial-gradient(520px 260px at 50% 35%, rgba(0,0,0,.22), rgba(0,0,0,.55));
+  backdrop-filter: blur(10px);
+  z-index: 7;
+}
+.catch3 .catch-lose.is-show{ display:flex; }
+
+/* win overlay */
+.catch3 .catch-win{
+  position:absolute; inset:0;
+  display:none;
+  align-items:center; justify-content:center;
+  padding: 18px;
+  background: radial-gradient(520px 260px at 50% 35%, rgba(0,0,0,.14), rgba(0,0,0,.42));
+  backdrop-filter: blur(10px);
+  z-index: 8;
+}
+.catch3 .catch-win.is-show{ display:flex; }
+
+.btn-lg{ padding: 14px 18px; border-radius: 16px; font-size: 15px; }
+
+/* win/lose card */
+.catch3 .lose-card,
+.catch3 .win-card{
+  width:min(540px, 92%);
+  border:1px solid rgba(255,255,255,.18);
+  background: rgba(0,0,0,.18);
+  border-radius: 22px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 24px 90px rgba(0,0,0,.55);
+  text-align:center;
+  position: relative;
+  overflow:hidden;
+}
+.catch3 .lose-badge,
+.catch3 .win-badge{
+  display:inline-flex;
+  gap:8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border:1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.06);
+  font-size:12px;
+  letter-spacing:.14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.78);
+}
+.catch3 .win-badge{
+  background: linear-gradient(135deg, rgba(255,60,172,.16), rgba(43,134,197,.12));
+}
+.catch3 .win-title,
+.catch3 .lose-title{
+  margin-top: 12px;
+  font-size: 28px;
+  font-weight: 980;
+}
+.catch3 .win-text,
+.catch3 .lose-text{
+  margin-top: 8px;
+  color: rgba(255,255,255,.78);
+  line-height: 1.5;
+}
+
+/* confetti */
+.catch3 .confetti span{
+  position:absolute;
+  top: -10%;
+  left: calc(var(--x) * 1%);
+  opacity:.22;
+  animation: conf 2.8s linear infinite;
+  font-size: 20px;
+}
+.catch3 .confetti span:nth-child(1){ --x: 10; animation-delay: 0s; }
+.catch3 .confetti span:nth-child(2){ --x: 22; animation-delay: .2s; }
+.catch3 .confetti span:nth-child(3){ --x: 36; animation-delay: .4s; }
+.catch3 .confetti span:nth-child(4){ --x: 52; animation-delay: .1s; }
+.catch3 .confetti span:nth-child(5){ --x: 68; animation-delay: .3s; }
+.catch3 .confetti span:nth-child(6){ --x: 80; animation-delay: .5s; }
+.catch3 .confetti span:nth-child(7){ --x: 15; animation-delay: .6s; }
+.catch3 .confetti span:nth-child(8){ --x: 30; animation-delay: .8s; }
+.catch3 .confetti span:nth-child(9){ --x: 58; animation-delay: .7s; }
+.catch3 .confetti span:nth-child(10){ --x: 88; animation-delay: .9s; }
+@keyframes conf{
+  from{ transform: translateY(0) rotate(0deg); }
+  to{ transform: translateY(140vh) rotate(360deg); }
+}
+
+/* quick FX */
+.catch3 #arena.flash-win{ box-shadow: 0 0 0 7px rgba(255,60,172,.12) inset; }
+.catch3 #arena.flash-retry{ box-shadow: 0 0 0 6px rgba(255,255,255,.08) inset; }
+
+/* ===== Loading overlay (6s) ===== */
+.catch3 .catch-loading{
+  position:absolute; inset:0;
+  display:none;
+  align-items:center; justify-content:center;
+  padding: 18px;
+  background:
+    radial-gradient(620px 320px at 50% 35%, rgba(255,60,172,.10), rgba(0,0,0,.62));
+  backdrop-filter: blur(12px);
+  z-index: 20;
+}
+.catch3 .catch-loading.is-show{ display:flex; }
+
+.catch3 .loading-card{
+  width: min(560px, 92%);
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(0,0,0,.22);
+  border-radius: 26px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 30px 120px rgba(0,0,0,.65);
+  text-align:center;
+  position: relative;
+  overflow:hidden;
+  transform: translateY(6px);
+  animation: loadIn .35s ease-out forwards;
+}
+@keyframes loadIn{
+  from{ opacity:0; transform: translateY(16px) scale(.98); }
+  to{ opacity:1; transform: translateY(0) scale(1); }
+}
+
+.catch3 .loading-badge{
+  display:inline-flex;
+  gap:8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border:1px solid rgba(255,255,255,.16);
+  background: linear-gradient(135deg, rgba(255,60,172,.16), rgba(43,134,197,.10));
+  font-size:12px;
+  letter-spacing:.14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.82);
+}
+
+.catch3 .loading-title{
+  margin-top: 12px;
+  font-size: 30px;
+  font-weight: 990;
+}
+
+.catch3 .loading-sub{
+  margin-top: 8px;
+  color: rgba(255,255,255,.78);
+  line-height: 1.5;
+}
+
+.catch3 .dots{ display:inline-flex; gap:6px; margin-left:6px; vertical-align: middle; }
+.catch3 .dots i{
+  width:6px; height:6px; border-radius:99px;
+  background: rgba(255,255,255,.55);
+  animation: dot 1.1s infinite ease-in-out;
+}
+.catch3 .dots i:nth-child(2){ animation-delay:.15s; opacity:.75; }
+.catch3 .dots i:nth-child(3){ animation-delay:.30s; opacity:.55; }
+@keyframes dot{
+  0%,100%{ transform: translateY(0); opacity:.45; }
+  50%{ transform: translateY(-4px); opacity:1; }
+}
+
+.catch3 .loading-bar{
+  margin-top: 14px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.06);
+  overflow:hidden;
+}
+.catch3 .loading-bar-fill{
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255,60,172,.55), rgba(43,134,197,.42));
+  box-shadow: 0 16px 70px rgba(255,60,172,.18);
+}
+
+.catch3 .loading-orbit{
+  position: relative;
+  margin: 16px auto 6px;
+  width: 150px;
+  height: 150px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255,255,255,.12);
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 60%);
+}
+.catch3 .orb{
+  position:absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%,-50%);
+  font-size: 22px;
+  filter: drop-shadow(0 10px 24px rgba(0,0,0,.45));
+  animation: orbit 1.9s linear infinite;
+}
+.catch3 .orb.o2{ animation-duration: 2.3s; font-size: 20px; opacity:.9; }
+.catch3 .orb.o3{ animation-duration: 2.7s; font-size: 19px; opacity:.85; }
+.catch3 .orb.o4{ animation-duration: 3.1s; font-size: 18px; opacity:.80; }
+
+@keyframes orbit{
+  0%{ transform: translate(-50%,-50%) rotate(0deg) translateX(58px) rotate(0deg); }
+  100%{ transform: translate(-50%,-50%) rotate(360deg) translateX(58px) rotate(-360deg); }
+}
+
+.catch3 .loading-foot{
+  margin-top: 6px;
+  color: rgba(255,255,255,.68);
+}
+</style>
+{% endblock %}

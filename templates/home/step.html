@@ -1,0 +1,43 @@
+{% extends "layout/base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="card">
+  <div class="kicker">{{ title }}</div>
+
+  <div class="scene">
+    <div class="portrait">
+  <div class="portrait-stage">
+    <img src="{% static avatar.img %}" alt="{{ avatar.name }}">
+  </div>
+  <div class="portrait-name">{{ avatar.name }}</div>
+</div>
+
+
+    <div class="dialog">
+      <div class="bubble">
+        <div class="bubble-title">{{ player }}</div>
+        <div class="bubble-text">{{ speech }}</div>
+      </div>
+
+      <div class="riddle">
+        <div class="riddle-title">Acertijo</div>
+        <div class="riddle-text">{{ riddle }}</div>
+
+        <form method="post" class="answer-row">
+          {% csrf_token %}
+          <input class="answer" name="answer" autocomplete="off" placeholder="Escribe la respuesta..." />
+          <button class="btn ghost" name="action" value="back" type="submit">← Atrás</button>
+          <button class="btn primary" name="action" value="next" type="submit">{{ cta }}</button>
+        </form>
+
+        {% if error %}
+          <div class="error">{{ error }}</div>
+        {% endif %}
+      </div>
+
+      <div class="small muted">Nivel {{ n }} de {{ total }}</div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "layout/base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="card step-card">
+  <div class="kicker">{{ title }}</div>
+
+  <div class="scene">
+    <div class="portrait">
+      <div class="portrait-stage">
+        <img src="{% static avatar.img %}" alt="{{ avatar.name }}">
+      </div>
+      <div class="portrait-name">{{ avatar.name }}</div>
+    </div>
+
+    <div class="dialog">
+      <div class="bubble">
+        <div class="bubble-title">{{ player }}</div>
+        <div class="bubble-text">{{ speech }}</div>
+      </div>
+
+      <div class="riddle lock2pro">
+        <div class="riddle-title">Prueba · Orden cronológico</div>
+        <div class="riddle-text">{{ prompt }}</div>
+
+        <div class="lock2board">
+          <div class="lock2hint">
+            Arrastra y suelta. Si lo pones bien, el panel brillará ✨
+          </div>
+
+          <!-- ZONA (drop) -->
+          <div class="dropzone {% if won %}is-locked{% endif %}" id="dropzone"></div>
+
+          <!-- bandeja invisible: solo para inicializar / barajar -->
+          <div class="tray {% if won %}is-locked{% endif %}" id="tray">
+            {% for c in cards %}
+            <div class="cardlet" draggable="true" data-id="{{ c.id }}">
+              <div class="cardlet-top">
+                <div class="cardlet-emoji">{{ c.emoji }}</div>
+                <div>
+                  <div class="cardlet-title">{{ c.title }}</div>
+                  <div class="cardlet-sub">{{ c.sub }}</div>
+                </div>
+              </div>
+              <div class="cardlet-chip">Arrastrar</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <form method="post" class="lock2actions">
+          {% csrf_token %}
+          <input type="hidden" name="sequence" id="sequence" value="">
+          <button class="btn primary" name="action" value="check" type="submit" {% if won %}disabled{% endif %}>
+            🔓 Desbloquear
+          </button>
+        </form>
+
+        {% if error %}
+          <div class="error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" class="answer-row" style="margin-top:14px;">
+          {% csrf_token %}
+          <button class="btn ghost" name="action" value="back" type="submit">← Atrás</button>
+        </form>
+
+        {% if won %}
+          <div class="win-overlay">
+            <div class="win-card">
+              <div class="win-badge">✅ Correcto</div>
+              <div class="win-title">Exacto… así fue 💘</div>
+              <div class="win-text">Y espero que siga siendo...</div>
+
+              <form method="post" class="win-actions">
+                {% csrf_token %}
+                <button class="btn primary btn-lg" name="action" value="continue" type="submit">
+                  Continuar →
+                </button>
+              </form>
+
+              <div class="confetti" aria-hidden="true">
+                <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+                <span>💖</span><span>✨</span><span>💘</span><span>🌙</span><span>💞</span>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="small muted">Nivel 2 de {{ total }}</div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  const tray = document.getElementById("tray");
+  const dropzone = document.getElementById("dropzone");
+  const seqInput = document.getElementById("sequence");
+  if(!tray || !dropzone || !seqInput) return;
+
+  // ✅ el orden correcto (de antes a más tarde) — debe coincidir con views.py LOCK2["correct"]
+  const correct = ["HORTA","CALA_BANYS","MNAC"];
+
+  // mueve cartas al dropzone pero barajadas para que tenga que reordenar
+  const cards = Array.from(tray.querySelectorAll(".cardlet"));
+  const shuffled = cards.map(el => ({el, r: Math.random()})).sort((a,b)=>a.r-b.r).map(x=>x.el);
+  shuffled.forEach(el => dropzone.appendChild(el));
+
+  function setSequence(){
+    const ids = Array.from(dropzone.querySelectorAll(".cardlet")).map(el => el.dataset.id);
+    seqInput.value = ids.join(",");
+    const ok = ids.length === correct.length && ids.every((v,i)=>v===correct[i]);
+    dropzone.classList.toggle("is-correct", ok);
+  }
+  setSequence();
+
+  let dragging = null;
+
+  function onDragStart(e){
+    const el = e.target.closest(".cardlet");
+    if(!el) return;
+    dragging = el;
+    el.classList.add("is-dragging");
+    e.dataTransfer.effectAllowed = "move";
+    try { e.dataTransfer.setData("text/plain", el.dataset.id); } catch {}
+  }
+
+  function onDragEnd(){
+    if(dragging){
+      dragging.classList.remove("is-dragging");
+      dragging = null;
+    }
+    setSequence();
+  }
+
+  function getAfterElement(container, x){
+    const els = [...container.querySelectorAll(".cardlet:not(.is-dragging)")];
+    return els.reduce((closest, child) => {
+      const box = child.getBoundingClientRect();
+      const offset = x - (box.left + box.width / 2);
+      if(offset < 0 && offset > closest.offset){
+        return { offset, element: child };
+      }
+      return closest;
+    }, { offset: Number.NEGATIVE_INFINITY, element: null }).element;
+  }
+
+  function onDragOver(e){
+    e.preventDefault();
+    if(!dragging) return;
+    const after = getAfterElement(dropzone, e.clientX);
+    if(after == null){
+      dropzone.appendChild(dragging);
+    }else{
+      dropzone.insertBefore(dragging, after);
+    }
+  }
+
+  tray.addEventListener("dragstart", onDragStart);
+  dropzone.addEventListener("dragstart", onDragStart);
+  tray.addEventListener("dragend", onDragEnd);
+  dropzone.addEventListener("dragend", onDragEnd);
+  dropzone.addEventListener("dragover", onDragOver);
+})();
+</script>
+{% endblock %}
