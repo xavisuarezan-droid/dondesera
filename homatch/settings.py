@@ -11,139 +11,161 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
+# =========================================
+# SECURITY / ENV
+# =========================================
+# ✅ En Render (y en prod) pondrás SECRET_KEY como variable de entorno.
+# Si no existe, usa la que tienes local (para dev).
+SECRET_KEY = os.getenv(
+    "SECRET_KEY",
+    "django-insecure-_!2kqr85p)0sp@15gf^45z4p777)%!n^nogvyyl$2x*q4qf*ai",
+)
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-_!2kqr85p)0sp@15gf^45z4p777)%!n^nogvyyl$2x*q4qf*ai'
+# ✅ DEBUG en prod = False (Render). En local puede ser True.
+DEBUG = os.getenv("DEBUG", "True").lower() in ("1", "true", "yes", "y")
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# ✅ Hosts permitidos
+# - En Render te sirve poner "*" (rápido) o poner tu dominio render.
+# - Te dejo ambos: por defecto permite todo si no configuras ALLOWED_HOSTS.
+ALLOWED_HOSTS_ENV = os.getenv("ALLOWED_HOSTS", "*")
+ALLOWED_HOSTS = [h.strip() for h in ALLOWED_HOSTS_ENV.split(",") if h.strip()]
 
-ALLOWED_HOSTS = []
+# Para evitar warnings con reverse proxy (Render)
+CSRF_TRUSTED_ORIGINS_ENV = os.getenv("CSRF_TRUSTED_ORIGINS", "")
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in CSRF_TRUSTED_ORIGINS_ENV.split(",") if o.strip()]
+
+# Si vas con HTTPS detrás de proxy (Render), esto ayuda
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
+# =========================================
 # Application definition
-
+# =========================================
 INSTALLED_APPS = [
     # Django Core Apps
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
 
     # ----------------------------------------------------
     # Aplicaciones del Proyecto HOMATCH (Modelo Inverso)
     # ----------------------------------------------------
-    'profiles',   # Gestión de perfiles de buscadores de vivienda
-    'agencies',   # Gestión de agencias, CRM y buscador inverso
-    'matching',   # Lógica central del sistema de coincidencias
+    "profiles",   # Gestión de perfiles de buscadores de vivienda
+    "agencies",   # Gestión de agencias, CRM y buscador inverso
+    "matching",   # Lógica central del sistema de coincidencias
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+
+    # ✅ WhiteNoise: sirve estáticos en producción (Render)
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = 'homatch.urls'
+ROOT_URLCONF = "homatch.urls"
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
         # Agregamos BASE_DIR / 'templates' para las vistas globales (landing, base.html)
-        'DIRS': [BASE_DIR / 'templates'], 
-        'APP_DIRS': True, # Esto permite a Django buscar templates en las carpetas de las apps (profiles/templates)
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'homatch.wsgi.application'
+WSGI_APPLICATION = "homatch.wsgi.application"
 
 
+# =========================================
 # Database
-# https://docs.djangoproject.com/en/5.1/ref/settings/#databases
-
+# =========================================
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
     }
 }
 
 
+# =========================================
 # Password validation
-# https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
-
+# =========================================
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
 
+# =========================================
 # Internationalization
-# https://docs.djangoproject.com/en/5.1/topics/i18n/
-
-# Configuramos idioma y zona horaria a español de España y Barcelona, ya que es el enfoque del negocio.
-LANGUAGE_CODE = 'es-es'
-TIME_ZONE = 'Europe/Madrid' 
+# =========================================
+LANGUAGE_CODE = "es-es"
+TIME_ZONE = "Europe/Madrid"
 
 USE_I18N = True
 USE_TZ = True
 
 
+# =========================================
 # Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.1/howto/static-files/
+# =========================================
+STATIC_URL = "static/"
 
-STATIC_URL = 'static/'
-
-# Para servir los archivos estáticos desde una carpeta raíz llamada 'static'
+# ✅ En dev sigues usando tu /static local
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
 
+# ✅ En prod Render: collectstatic aquí
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# ✅ WhiteNoise storage (cache + hashed filenames)
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+
+
+# =========================================
 # Default primary key field type
-# https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
+# =========================================
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# =========================================
+# Auth redirects
+# =========================================
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
 
 
 # ----------------------------------------------------
 # CONFIGURACIÓN DE AUTENTICACIÓN PERSONALIZADA
 # ----------------------------------------------------
-# ¡IMPORTANTE! Es buena práctica usar un modelo de usuario personalizado para proyectos grandes.
-# Descomenta y ajusta esta línea si has creado un CustomUser en profiles/models.py
-# AUTH_USER_MODEL = 'profiles.CustomUser'
-
-# Redirección tras iniciar sesión
-LOGIN_REDIRECT_URL = '/'
-LOGOUT_REDIRECT_URL = '/'
+# AUTH_USER_MODEL = "profiles.CustomUser"
